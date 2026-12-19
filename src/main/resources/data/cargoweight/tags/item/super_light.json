@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:wool",
+    "#minecraft:wool_carpets",
+    "minecraft:feather",
+    "minecraft:paper",
+    "minecraft:string",
+    "minecraft:leather",
+    "minecraft:book",
+    "minecraft:map",
+    "minecraft:filled_map",
+    "minecraft:writable_book",
+    "minecraft:written_book",
+    "#minecraft:saplings",
+    "#minecraft:leaves",
+    "#minecraft:flowers"
+  ]
+}

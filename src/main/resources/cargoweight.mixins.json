@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.royalkitsune.cargoweight.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockEntityMixin",
+    "ServerSubLevelMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
