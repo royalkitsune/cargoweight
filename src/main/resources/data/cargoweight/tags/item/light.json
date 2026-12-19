@@ -1,0 +1,28 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:nuggets",
+      "required": false
+    },
+    {
+      "id": "#c:seeds",
+      "required": false
+    },
+    {
+      "id": "#c:crops",
+      "required": false
+    },
+    {
+      "id": "#c:foods",
+      "required": false
+    },
+    "#minecraft:planks",
+    "#minecraft:logs",
+    "minecraft:stick",
+    {
+      "id": "#c:rods/wooden",
+      "required": false
+    }
+  ]
+}

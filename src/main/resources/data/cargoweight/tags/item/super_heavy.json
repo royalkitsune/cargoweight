@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:storage_blocks",
+      "required": false
+    },
+    "#minecraft:anvil",
+    "minecraft:heavy_core"
+  ]
+}

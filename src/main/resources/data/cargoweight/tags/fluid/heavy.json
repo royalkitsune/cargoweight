@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:lava",
+    {
+      "id": "#c:molten_iron",
+      "required": false
+    },
+    {
+      "id": "#c:molten_gold",
+      "required": false
+    }
+  ]
+}
