@@ -9,12 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(BlockEntity.class)
 public abstract class BlockEntityMixin {
-    @Inject(method = "setChanged()V", at = @At("HEAD"))
-    private void cargoweight$onChanged(final CallbackInfo ci) {
-        final BlockEntity self = (BlockEntity) (Object) this;
-        CargoTracker.markDirty(self.getLevel(), self.getBlockPos());
-    }
-
     @Inject(method = "setRemoved()V", at = @At("HEAD"))
     private void cargoweight$onRemoved(final CallbackInfo ci) {
         final BlockEntity self = (BlockEntity) (Object) this;
