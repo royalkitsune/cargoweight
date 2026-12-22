@@ -14,3 +14,11 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    # These must match Minecraft 1.21.1 and the modpack, so they are only changed by hand.
+    # Build tools (ModDevGradle, the Gradle wrapper) keep getting updates.
+    ignore:
+      - dependency-name: "net.neoforged:neoforge"
+      - dependency-name: "dev.ryanhcode.sable:*"
+      - dependency-name: "dev.ryanhcode.sable-companion:*"
+      - dependency-name: "foundry.veil:*"
+      - dependency-name: "com.simibubi.create:*"
