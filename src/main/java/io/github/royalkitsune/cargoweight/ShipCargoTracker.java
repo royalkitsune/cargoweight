@@ -4,11 +4,14 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.mass.MassTracker;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import it.unimi.dsi.fastutil.longs.Long2DoubleMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -19,12 +22,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
@@ -43,6 +50,9 @@ public final class ShipCargoTracker {
 
     /** Weak keys: a ship that Sable has dropped is forgotten automatically. */
     private static final Map<ServerSubLevel, ShipCargo> CARGO_BY_SHIP = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Containers whose contents could not be read. Each one is logged only once. */
+    private static final Set<BlockPos> UNREADABLE_CONTAINERS = Collections.synchronizedSet(new HashSet<>());
 
     private static long serverTicks = 0;
 
@@ -63,7 +73,7 @@ public final class ShipCargoTracker {
             return total;
         }
 
-        public int containerBlockCount() {
+        public int loadedContainerBlockCount() {
             return this.addedMassByPosition.size();
         }
     }
@@ -110,6 +120,7 @@ public final class ShipCargoTracker {
      * so all the cargo mass we had added is gone and has to be added again.
      */
     public static void onShipMassRebuilt(final ServerSubLevel ship) {
+        keepBlocksInPlaceAfterRebuild(ship);
         final ShipCargo cargo = getOrCreateCargo(ship);
         cargo.addedMassByPosition.clear();
         cargo.needsRecount = true;
@@ -134,6 +145,51 @@ public final class ShipCargoTracker {
             shipMass.addBlockMass(ship.getLevel(), POINT_MASS_SHAPE, pos, -removedMass, null);
         }
         cargo.needsRecount = true;
+    }
+
+    /**
+     * Sable places a ship by its centre of mass. A rebuild drops the cargo, so the centre of mass moves.
+     * Move the ship's position by the same amount, so its blocks stay exactly where they were.
+     */
+    private static void keepBlocksInPlaceAfterRebuild(final ServerSubLevel ship) {
+        final MassTracker shipMass = ship.getSelfMassTracker();
+        final Vector3dc blocksCenterOfMass = shipMass == null ? null : shipMass.getCenterOfMass();
+        if (blocksCenterOfMass == null) {
+            return; // The ship's blocks are not loaded yet. Sable sets the pose itself once they are.
+        }
+        final Pose3d pose = ship.logicalPose();
+        final Vector3d centerShift = new Vector3d(blocksCenterOfMass).sub(pose.rotationPoint());
+        if (centerShift.lengthSquared() < 1.0e-12) {
+            return;
+        }
+        pose.position().add(pose.orientation().transform(centerShift, new Vector3d()));
+        pose.rotationPoint().set(blocksCenterOfMass);
+    }
+
+    /**
+     * The ship's centre of mass without our cargo, in the ship's own coordinates. Sable saves a ship's position
+     * around its centre of mass and rebuilds that centre from blocks only when it loads the ship, so the
+     * position must be saved around the same blocks-only centre, or a loaded ship would shift on every reload.
+     */
+    public static Vector3dc centerOfMassWithoutCargo(final ServerSubLevel ship, final Vector3dc centerOfMassWithCargo) {
+        final ShipCargo cargo = CARGO_BY_SHIP.get(ship);
+        final MassTracker shipMass = ship.getSelfMassTracker();
+        if (cargo == null || shipMass == null || cargo.addedMassByPosition.isEmpty()) {
+            return centerOfMassWithCargo;
+        }
+        final double totalMass = shipMass.getMass();
+        final double cargoMass = cargo.totalCargoMass();
+        final double blocksMass = totalMass - cargoMass;
+        if (blocksMass <= 1.0e-6) {
+            return centerOfMassWithCargo;
+        }
+        // centre with cargo = (blocksMass * blocksCentre + sum of cargo mass * cargo point) / totalMass
+        final Vector3d weightedSum = new Vector3d(centerOfMassWithCargo).mul(totalMass);
+        for (final Long2DoubleMap.Entry entry : cargo.addedMassByPosition.long2DoubleEntrySet()) {
+            final BlockPos pos = BlockPos.of(entry.getLongKey());
+            weightedSum.sub(new Vector3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).mul(entry.getDoubleValue()));
+        }
+        return weightedSum.div(blocksMass);
     }
 
     public static void markAllShipsForRecount() {
@@ -190,22 +246,31 @@ public final class ShipCargoTracker {
         }
     }
 
-    /** Recount one ship right away (used by /cargoweight rescan). */
+    /** Recount one ship right away (used by /cargoweight recount). */
     public static void recountNow(final ServerSubLevel ship) {
         recount(ship, getOrCreateCargo(ship));
     }
 
     private static void recount(final ServerSubLevel ship, final ShipCargo cargo) {
-        final Long2DoubleOpenHashMap newMassByPosition = countCargo(ship);
-        applyMassChanges(ship, cargo, newMassByPosition);
-        cargo.needsRecount = false;
-        cargo.lastRecountTick = serverTicks;
+        try {
+            final CargoCount count = countCargo(ship);
+            applyMassChanges(ship, cargo, count);
+        } finally {
+            // Even if something failed, wait for the next interval instead of retrying every tick.
+            cargo.needsRecount = false;
+            cargo.lastRecountTick = serverTicks;
+        }
     }
 
-    /** @return the cargo mass at every container block of the ship */
-    private static Long2DoubleOpenHashMap countCargo(final ServerSubLevel ship) {
+    /** Cargo mass per container block, and which container (vault, tank or single block) each block belongs to. */
+    private record CargoCount(Long2DoubleOpenHashMap massByPosition, Long2LongOpenHashMap containerByPosition) {
+    }
+
+    /** Counts the cargo in every container block of the ship. */
+    private static CargoCount countCargo(final ServerSubLevel ship) {
         final ServerLevel level = ship.getLevel();
         final Long2DoubleOpenHashMap massByPosition = new Long2DoubleOpenHashMap();
+        final Long2LongOpenHashMap containerByPosition = new Long2LongOpenHashMap();
         final Map<BlockPos, List<BlockPos>> multiblockMembersByController = new HashMap<>();
 
         for (final PlotChunkHolder chunkHolder : ship.getPlot().getLoadedChunks()) {
@@ -225,9 +290,10 @@ public final class ShipCargoTracker {
                     continue;
                 }
 
-                final double mass = CargoMassCalculator.massOfContents(level, pos, blockEntity);
+                final double mass = readContainerMass(level, pos, blockEntity);
                 if (mass > 0.0) {
                     massByPosition.put(pos.asLong(), mass);
+                    containerByPosition.put(pos.asLong(), pos.asLong());
                 }
             }
         }
@@ -241,30 +307,53 @@ public final class ShipCargoTracker {
             if (controller == null || controller.getBlockState().is(CargoTags.IGNORED_BLOCKS)) {
                 continue;
             }
-            final double mass = CargoMassCalculator.massOfContents(level, controllerPos, controller);
+            final double mass = readContainerMass(level, controllerPos, controller);
             if (mass <= 0.0) {
                 continue;
             }
             final double massPerBlock = mass / members.size();
             for (final BlockPos member : members) {
                 massByPosition.put(member.asLong(), massPerBlock);
+                containerByPosition.put(member.asLong(), controllerPos.asLong());
             }
         }
 
-        return massByPosition;
+        return new CargoCount(massByPosition, containerByPosition);
+    }
+
+    /** Reads one container. A container that throws counts as empty, so it cannot block the rest of the ship. */
+    private static double readContainerMass(final ServerLevel level, final BlockPos pos, final BlockEntity blockEntity) {
+        try {
+            return CargoMassCalculator.massOfContents(level, pos, blockEntity);
+        } catch (final Throwable error) {
+            if (UNREADABLE_CONTAINERS.add(pos.immutable())) {
+                CargoWeightMod.LOGGER.warn("Could not read the contents of {} at {}; counting it as empty",
+                        blockEntity.getBlockState().getBlock(), pos, error);
+            }
+            return 0.0;
+        }
     }
 
     /** Passes the difference between the old and new cargo mass at each position to Sable. */
-    private static void applyMassChanges(final ServerSubLevel ship, final ShipCargo cargo, final Long2DoubleOpenHashMap newMassByPosition) {
+    private static void applyMassChanges(final ServerSubLevel ship, final ShipCargo cargo, final CargoCount count) {
+        final Long2DoubleOpenHashMap newMassByPosition = count.massByPosition();
         final MassTracker shipMass = ship.getSelfMassTracker();
         if (shipMass == null || shipMass.getCenterOfMass() == null) {
             return;
         }
         final ServerLevel level = ship.getLevel();
-        final double minChange = CargoWeightConfig.MIN_CHANGE.get();
+        final double minChange = CargoWeightConfig.MIN_WEIGHT_CHANGE_KPG.get();
 
         final LongOpenHashSet positions = new LongOpenHashSet(cargo.addedMassByPosition.keySet());
         positions.addAll(newMassByPosition.keySet());
+
+        // Small changes are judged per container, so a big vault is not off by many small skipped amounts.
+        final Long2DoubleOpenHashMap changeByContainer = new Long2DoubleOpenHashMap();
+        for (final long position : positions) {
+            final long container = count.containerByPosition().getOrDefault(position, position);
+            final double change = newMassByPosition.get(position) - cargo.addedMassByPosition.get(position);
+            changeByContainer.addTo(container, change);
+        }
 
         boolean massChanged = false;
         for (final long position : positions) {
@@ -274,7 +363,8 @@ public final class ShipCargoTracker {
             if (difference == 0.0) {
                 continue;
             }
-            final boolean isSmallChange = Math.abs(difference) < minChange && oldMass != 0.0 && newMass != 0.0;
+            final long container = count.containerByPosition().getOrDefault(position, position);
+            final boolean isSmallChange = Math.abs(changeByContainer.get(container)) < minChange && oldMass != 0.0 && newMass != 0.0;
             if (isSmallChange) {
                 continue;
             }

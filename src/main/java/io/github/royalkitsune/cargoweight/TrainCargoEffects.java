@@ -10,6 +10,9 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Cargo on Create trains: a loaded train speeds up and brakes more slowly, and has a lower top speed.
@@ -32,23 +35,20 @@ public final class TrainCargoEffects {
         return ((CargoHolder) train).cargoweight$getCargoMass();
     }
 
+    /** Trains whose cargo could not be read. Each one is logged only once. */
+    private static final Set<UUID> UNREADABLE_TRAINS = ConcurrentHashMap.newKeySet();
+
     public static int ticksBetweenRecounts() {
         return Math.max(20, CargoWeightConfig.UPDATE_INTERVAL_TICKS.get());
     }
 
     /**
-     * Adds up the items and fluids in all of the train's carriages.
-     *
-     * @return the cargo mass, or -1 if none of the carriages is loaded in the world right now
+     * Recounts every carriage that is loaded in the world right now and updates its entry in
+     * {@code massByCarriage}. Carriages that are not loaded keep their last known mass.
      */
-    public static double countCargoMass(final Train train) {
-        if (!CargoWeightConfig.TRAINS_ENABLED.get()) {
-            return 0.0;
-        }
-        double totalMass = 0.0;
-        boolean anyCarriageLoaded = false;
-
-        for (final Carriage carriage : train.carriages) {
+    public static void recountLoadedCarriages(final Train train, final double[] massByCarriage) {
+        for (int index = 0; index < train.carriages.size() && index < massByCarriage.length; index++) {
+            final Carriage carriage = train.carriages.get(index);
             final CarriageContraptionEntity carriageEntity = carriage.anyAvailableEntity();
             if (carriageEntity == null) {
                 continue;
@@ -58,19 +58,24 @@ public final class TrainCargoEffects {
             if (storage == null) {
                 continue;
             }
-            anyCarriageLoaded = true;
             try {
+                double carriageMass = 0.0;
                 if (CargoWeightConfig.COUNT_ITEMS.get()) {
-                    totalMass += CargoMassCalculator.massOfItems(storage.getAllItems());
+                    carriageMass += CargoMassCalculator.massOfInventory(storage.getAllItems());
                 }
                 if (CargoWeightConfig.COUNT_FLUIDS.get()) {
-                    totalMass += CargoMassCalculator.massOfFluids(storage.getFluids());
+                    carriageMass += CargoMassCalculator.massOfFluids(storage.getFluids());
                 }
+                massByCarriage[index] = carriageMass;
             } catch (final IllegalStateException storageNotReady) {
                 // Create throws this while a carriage's storage is still being set up. It is counted next time.
+            } catch (final Throwable error) {
+                // Never let a broken container stop Create's train tick.
+                if (UNREADABLE_TRAINS.add(train.id)) {
+                    CargoWeightMod.LOGGER.warn("Could not read the cargo of train {}; keeping its last known weight", train.name.getString(), error);
+                }
             }
         }
-        return anyCarriageLoaded ? totalMass : -1.0;
     }
 
     /**
@@ -87,7 +92,7 @@ public final class TrainCargoEffects {
 
     /** Multiplier for Create's acceleration and braking. */
     public static float accelerationMultiplier(final Train train, final double cargoMass) {
-        if (cargoMass <= 0.0 || !CargoWeightConfig.TRAINS_ENABLED.get() || !CargoWeightConfig.TRAIN_ACCELERATION_EFFECT.get()) {
+        if (cargoMass <= 0.0 || !CargoWeightConfig.TRAINS_ENABLED.get() || !CargoWeightConfig.TRAIN_ACCELERATION_EFFECT_ENABLED.get()) {
             return 1.0f;
         }
         final double lossWhenFull = CargoWeightConfig.TRAIN_ACCELERATION_LOSS_PERCENT.get() / 100.0;
@@ -96,7 +101,7 @@ public final class TrainCargoEffects {
 
     /** Multiplier for Create's top speed, used for straight track and curves. */
     public static float topSpeedMultiplier(final Train train, final double cargoMass) {
-        if (cargoMass <= 0.0 || !CargoWeightConfig.TRAINS_ENABLED.get() || !CargoWeightConfig.TRAIN_TOP_SPEED_EFFECT.get()) {
+        if (cargoMass <= 0.0 || !CargoWeightConfig.TRAINS_ENABLED.get() || !CargoWeightConfig.TRAIN_TOP_SPEED_EFFECT_ENABLED.get()) {
             return 1.0f;
         }
         final double lossWhenFull = CargoWeightConfig.TRAIN_TOP_SPEED_LOSS_PERCENT.get() / 100.0;

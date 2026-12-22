@@ -19,7 +19,7 @@ import java.util.Locale;
 /**
  * /cargoweight info    - weight of the ship you stand on or look at
  * /cargoweight train   - cargo and speed effect of the train you ride or the nearest one
- * /cargoweight rescan  - recount the ship now (operators only)
+ * /cargoweight recount - recount the ship now (operators only)
  */
 public final class CargoWeightCommand {
     private static final double LOOK_DISTANCE = 8.0;
@@ -30,7 +30,7 @@ public final class CargoWeightCommand {
         dispatcher.register(Commands.literal("cargoweight")
                 .then(Commands.literal("info").executes(context -> showShipInfo(context, false)))
                 .then(Commands.literal("train").executes(CargoWeightCommand::showTrainInfo))
-                .then(Commands.literal("rescan")
+                .then(Commands.literal("recount")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> showShipInfo(context, true))));
     }
@@ -54,11 +54,11 @@ public final class CargoWeightCommand {
         final ShipCargoTracker.ShipCargo cargo = ShipCargoTracker.getCargo(ship);
         final double totalMass = ship.getMassTracker() == null ? 0.0 : ship.getMassTracker().getMass();
         final double cargoMass = cargo == null ? 0.0 : cargo.totalCargoMass();
-        final int containerBlocks = cargo == null ? 0 : cargo.containerBlockCount();
+        final int loadedContainerBlocks = cargo == null ? 0 : cargo.loadedContainerBlockCount();
 
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "Ship mass %.2f kpg: blocks %.2f + cargo %.2f (%d container blocks)",
-                totalMass, totalMass - cargoMass, cargoMass, containerBlocks)), false);
+                "Ship mass %.2f kpg: blocks %.2f + cargo %.2f (%d loaded container blocks)",
+                totalMass, totalMass - cargoMass, cargoMass, loadedContainerBlocks)), false);
         return 1;
     }
 
@@ -90,8 +90,8 @@ public final class CargoWeightCommand {
         }
         final HitResult lookingAt = player.pick(LOOK_DISTANCE, 1.0f, false);
         if (lookingAt.getType() == HitResult.Type.BLOCK && lookingAt instanceof final BlockHitResult blockHit) {
-            final SubLevel looked = Sable.HELPER.getContaining(player.level(), blockHit.getBlockPos());
-            if (looked instanceof final ServerSubLevel ship && !ship.isRemoved()) {
+            final SubLevel lookingAtShip = Sable.HELPER.getContaining(player.level(), blockHit.getBlockPos());
+            if (lookingAtShip instanceof final ServerSubLevel ship && !ship.isRemoved()) {
                 return ship;
             }
         }

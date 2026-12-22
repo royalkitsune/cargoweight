@@ -5,6 +5,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
@@ -22,11 +23,19 @@ public final class CargoWeightMod {
     public CargoWeightMod(final IEventBus modEventBus, final ModContainer modContainer) {
         modContainer.registerConfig(ModConfig.Type.SERVER, CargoWeightConfig.SPEC);
 
+        modEventBus.addListener(CargoWeightMod::onConfigReloaded);
         NeoForge.EVENT_BUS.addListener(CargoWeightMod::onServerTick);
         NeoForge.EVENT_BUS.addListener(CargoWeightMod::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(CargoWeightMod::onTagsUpdated);
         NeoForge.EVENT_BUS.addListener(CargoWeightMod::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(CargoWeightMod::onServerStopped);
+    }
+
+    /** Weights may have changed, so recount every ship, even ones nobody is touching. */
+    private static void onConfigReloaded(final ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() == CargoWeightConfig.SPEC) {
+            ShipCargoTracker.markAllShipsForRecount();
+        }
     }
 
     private static void onServerTick(final ServerTickEvent.Post event) {
