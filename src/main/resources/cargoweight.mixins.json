@@ -13,5 +13,5 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "plugin": "io.github.royalkitsune.cargoweight.mixin.CargoMixinPlugin"
+  "plugin": "io.github.royalkitsune.cargoweight.mixin.CargoWeightMixinPlugin"
 }

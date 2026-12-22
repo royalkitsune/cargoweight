@@ -1,41 +1,80 @@
 # Create: Cargo Weight
 
-A small NeoForge 1.21.1 add-on for **Sable** / **Create: Aeronautics**: items and fluids stored on a ship add weight.
+A small NeoForge 1.21.1 add-on that gives cargo weight.
 
-In Sable every block has a fixed mass, so a full vault weighs the same as an empty one. This mod adds the contents' weight at the container's position, so a loaded ship is heavier and a one-sided load tips it.
+- **Ships** (Create: Aeronautics / Sable): items and fluids stored on a ship add to its mass, right where they sit. A loaded ship needs more lift, and a ship loaded on one side leans.
+- **Trains** (Create): a loaded train speeds up and brakes more slowly, and has a lower top speed.
 
-## How weight is counted
-- Items: `massPerFullStack` x (count / max stack size) x item multiplier. Default 1 kpg per full stack (a normal Sable block weighs 1).
-- Item multiplier: our item tags win (`cargoweight:weightless` 0, `super_light` 0.25, `light` 0.5, `heavy` 2, `super_heavy` 4). Otherwise a block item weighs what Sable says its block weighs (stone 2, storage blocks 4, planks 0.5). Otherwise 1.
-- Fluids: `massPerBucket` per 1000 mB x fluid multiplier (`cargoweight:weightless` / `light` / `heavy` fluid tags).
-- Create vaults and fluid tanks are counted once and the weight is spread over all their blocks.
-- Pass-through blocks (funnels, depots, frogports, hoppers, furnaces...) are in the block tag `cargoweight:ignored`.
+Without this mod, Sable gives every block a fixed weight, so a full vault weighs the same as an empty one, and Create trains run the same loaded or empty.
+
+## How weight is worked out
+
+**Items.** One full stack weighs 1 kpg by default (a normal Sable block also weighs 1). Partial stacks count partly, so 16 ender pearls weigh the same as 64 dirt.
+
+Some items are heavier or lighter. The first rule that fits wins:
+
+1. Our item tags: `cargoweight:weightless` (×0), `super_light` (×0.25), `light` (×0.5), `heavy` (×2), `super_heavy` (×4). Ingots, gems, raw ores and dusts are heavy; storage blocks are super heavy; feathers, paper and wool are super light.
+2. A block item weighs what Sable says its block weighs. Stone is ×2, planks ×0.5.
+3. Everything else is ×1.
+
+**Fluids.** 1,000 mB weighs 1 kpg by default, scaled by the fluid tags `cargoweight:weightless`, `light` and `heavy` (lava is heavy).
+
+**Which blocks count.** Any block that stores items or fluids, from any mod. A Create vault or tank is counted once, and its weight is spread over all of its blocks. Blocks that only pass items through (funnels, belts, depots, chutes, frogports, packagers, hoppers, furnaces and similar) are in the block tag `cargoweight:ignored` and never count.
 
 All tags can be changed with a datapack or KubeJS.
 
-## Performance
-A container change only marks its ship dirty. Ships are recounted at most once per `updateIntervalTicks` (default 1 s), with a safety recount every `fullRescanSeconds` (default 30). Only containers on ships are counted. Server-side only.
+## Trains
+
+The effect grows with how loaded the train is. A carriage is "fully loaded" at 540 kpg, which is one full 3×3×3 Create vault of normal items.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `accelerationEffect` | on | Loaded trains speed up and brake more slowly |
+| `accelerationLossPercent` | 50 | Acceleration lost by a fully loaded train |
+| `topSpeedEffect` | on | Loaded trains have a lower top speed, also on curves |
+| `topSpeedLossPercent` | 25 | Top speed lost by a fully loaded train |
+| `minTopSpeedPercent` | 40 | Top speed never drops below this |
+| `fullCarriageMass` | 540 | Cargo per carriage that counts as a full load |
+
+Half a load gives half the effect. Overloaded trains keep slowing, up to three times the full-load effect.
 
 ## Commands
-- `/cargoweight info` - mass of the ship you stand on or look at, split into blocks and cargo.
-- `/cargoweight train` - cargo and speed effect of the train you ride or the nearest one.
-- `/cargoweight rescan` (op) - recount now.
+
+| Command | What it shows |
+|---|---|
+| `/cargoweight info` | Mass of the ship you stand on or look at, split into blocks and cargo |
+| `/cargoweight train` | Cargo, load and speed multipliers of the train you ride or the nearest one |
+| `/cargoweight rescan` | Recounts the ship right away (operators only) |
 
 ## Config
-`serverconfig/cargoweight-server.toml`: `countItems`, `countFluids`, `massPerFullStack`, `massPerBucket`, `updateIntervalTicks`, `fullRescanSeconds`, `minChange`, `logChanges`.
+
+`cargoweight-server.toml`, sections `[cargo]`, `[performance]` and `[trains]`. Every option has a comment in the file.
+
+If Create: Aeronautics ever adds its own tank weight, set `countFluids = false`.
+
+## Performance
+
+A container change only marks its ship for a recount. Each ship is recounted at most once a second, with a safety recount every 30 seconds. Containers on the ground are never counted. Trains are recounted once a second while their carriages are loaded.
+
+The mod only has to be on the server. Players don't need it, but it's fine to include it in a modpack.
 
 ## Compatibility
-- Aeronautics Preflight Checklist: shows cargo weight automatically (it reads the server mass).
-- Sable 2.x. Uses one Sable method marked internal (`ServerSubLevel#buildMassTracker`), so big Sable updates may need a fix.
+
+- Needs Sable 2.x. Train support needs Create 6.0.10 or a later 6.x.
+- The Contraption Diagram and the Aeronautics Preflight Checklist show the new mass automatically.
+- The mod hooks into one Sable method marked internal (`ServerSubLevel#buildMassTracker`), so a large Sable update may need a new release.
+
+## How it works (for developers)
+
+- `ShipCargoTracker` remembers how much cargo mass it has added at each container on each ship. When containers change, it recounts the ship and passes only the difference to Sable's mass tracker.
+- `CargoMassCalculator` works out the weight of items, fluids and containers.
+- `TrainCargoEffects` counts a train's cargo and works out the speed multipliers. `TrainMixin` applies them to Create's `Train#acceleration`, `maxSpeed` and `maxTurnSpeed`.
+- The mixins in `mixin/` tell the tracker when containers change, when Sable rebuilds a ship's mass, and when a block on a ship is replaced.
 
 ## Building
-`./gradlew build` (Java 21). Output: `build/libs/`.
+
+Run `./gradlew build` with Java 21. The jar ends up in `build/libs/`.
 
 ## License
-MIT. Sable is a separate mod under its own license and is not bundled.
 
-## Create trains (0.2.0+, needs Create)
-Cargo in train carriages (vaults, chests, tanks) slows the train. Two separate effects, each with its own on/off switch and strength:
-- `accelerationEffect` / `accelerationLossPercent` (default 50): slower to speed up and brake.
-- `topSpeedEffect` / `topSpeedLossPercent` (default 25), floor `minTopSpeedPercent` (default 40): lower top speed, also on curves.
-The loss is reached when every carriage carries `fullCarriageMass` (default 540 kpg = one full 3x3x3 vault of normal items); lighter loads lose proportionally less, heavier loads up to 3x more (within the floors).
+MIT. Sable, Create and Create: Aeronautics are separate mods with their own licenses and are not included.

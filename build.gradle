@@ -10,9 +10,9 @@ base { archivesName = "${mod_id}-neoforge-${minecraft_version}" }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
-    maven { url = 'https://maven.ryanhcode.dev/releases' }
-    maven { url = 'https://maven.blamejared.com' }
-    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://maven.ryanhcode.dev/releases' } // Sable
+    maven { url = 'https://maven.blamejared.com' }         // Veil (used by Sable)
+    maven { url = 'https://maven.createmod.net' }          // Create
 }
 
 neoForge {
@@ -27,9 +27,8 @@ neoForge {
 
 dependencies {
     compileOnly("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") { transitive = false }
-    compileOnly 'dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0'
-    compileOnly('foundry.veil:veil-neoforge-1.21.1:4.6.0') { transitive = false }
-    // FIX ON BUILD: exact Create artifact/version on maven.createmod.net
+    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}")
+    compileOnly("foundry.veil:veil-neoforge-${minecraft_version}:${veil_version}") { transitive = false }
     compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
 }
 
