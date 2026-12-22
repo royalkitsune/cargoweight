@@ -20,6 +20,7 @@ public final class CargoCommand {
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("cargoweight")
                 .then(Commands.literal("info").executes(ctx -> info(ctx, false)))
+                .then(Commands.literal("train").executes(CargoCommand::train))
                 .then(Commands.literal("rescan").requires(s -> s.hasPermission(2)).executes(ctx -> info(ctx, true))));
     }
 
@@ -45,6 +46,23 @@ public final class CargoCommand {
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "Ship mass %.2f kpg: blocks %.2f + cargo %.2f (%d container blocks)",
                 total, total - cargoMass, cargoMass, blocks)), false);
+        return 1;
+    }
+
+    private static int train(final CommandContext<CommandSourceStack> ctx) {
+        final CommandSourceStack source = ctx.getSource();
+        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
+            source.sendFailure(Component.literal("Create is not installed."));
+            return 0;
+        }
+        final ServerPlayer player = source.getPlayer();
+        if (player == null) return 0;
+        final Component text = TrainCargo.describe(player);
+        if (text == null) {
+            source.sendFailure(Component.literal("No train found. Sit on a train or stand within 16 blocks of one."));
+            return 0;
+        }
+        source.sendSuccess(() -> text, false);
         return 1;
     }
 

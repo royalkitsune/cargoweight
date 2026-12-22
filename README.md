@@ -18,6 +18,7 @@ A container change only marks its ship dirty. Ships are recounted at most once p
 
 ## Commands
 - `/cargoweight info` - mass of the ship you stand on or look at, split into blocks and cargo.
+- `/cargoweight train` - cargo and speed effect of the train you ride or the nearest one.
 - `/cargoweight rescan` (op) - recount now.
 
 ## Config
