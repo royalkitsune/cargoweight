@@ -12,6 +12,13 @@ public final class CargoConfig {
     public static final ModConfigSpec.IntValue FULL_RESCAN_SECONDS;
     public static final ModConfigSpec.DoubleValue MIN_CHANGE;
     public static final ModConfigSpec.BooleanValue LOG_CHANGES;
+    public static final ModConfigSpec.BooleanValue TRAINS_ENABLED;
+    public static final ModConfigSpec.DoubleValue TRAIN_FULL_CARRIAGE_MASS;
+    public static final ModConfigSpec.BooleanValue TRAIN_ACCELERATION_EFFECT;
+    public static final ModConfigSpec.DoubleValue TRAIN_ACCELERATION_LOSS;
+    public static final ModConfigSpec.BooleanValue TRAIN_TOP_SPEED_EFFECT;
+    public static final ModConfigSpec.DoubleValue TRAIN_TOP_SPEED_LOSS;
+    public static final ModConfigSpec.DoubleValue TRAIN_MIN_TOP_SPEED;
 
     static {
         final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -32,6 +39,20 @@ public final class CargoConfig {
         MIN_CHANGE = b.comment("Ignore per-container weight changes smaller than this [kpg] (emptying a container always applies).")
                 .defineInRange("minChange", 0.25, 0.0, 100.0);
         LOG_CHANGES = b.comment("Log every applied cargo change (debugging).").define("logChanges", false);
+        b.pop().push("trains");
+        TRAINS_ENABLED = b.comment("Cargo on Create trains slows them down (needs Create). Uses the same item/fluid weights as ships.")
+                .define("enabled", true);
+        TRAIN_FULL_CARRIAGE_MASS = b.comment("Cargo mass [kpg] per carriage that counts as a 'fully loaded' carriage.",
+                        "540 = one 3x3x3 Create vault full of normal items. Loads above this keep slowing the train, up to 3x.")
+                .defineInRange("fullCarriageMass", 540.0, 1.0, 100000.0);
+        TRAIN_ACCELERATION_EFFECT = b.comment("Loaded trains speed up and brake more slowly.").define("accelerationEffect", true);
+        TRAIN_ACCELERATION_LOSS = b.comment("Percent of acceleration/braking lost when every carriage is fully loaded (strength).")
+                .defineInRange("accelerationLossPercent", 50.0, 0.0, 90.0);
+        TRAIN_TOP_SPEED_EFFECT = b.comment("Loaded trains have a lower top speed (also on curves).").define("topSpeedEffect", true);
+        TRAIN_TOP_SPEED_LOSS = b.comment("Percent of top speed lost when every carriage is fully loaded (strength).")
+                .defineInRange("topSpeedLossPercent", 25.0, 0.0, 90.0);
+        TRAIN_MIN_TOP_SPEED = b.comment("Top speed never drops below this percent, however heavy the train.")
+                .defineInRange("minTopSpeedPercent", 40.0, 10.0, 100.0);
         b.pop();
         SPEC = b.build();
     }
