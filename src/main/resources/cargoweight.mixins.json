@@ -5,7 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BlockEntityMixin",
-    "ServerSubLevelMixin"
+    "LevelMixin",
+    "ServerSubLevelMixin",
+    "SubLevelPhysicsSystemMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

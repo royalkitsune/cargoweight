@@ -89,6 +89,29 @@ public final class CargoTracker {
         cargo.lastScanTick = Long.MIN_VALUE / 2;
     }
 
+    /** A block at pos is being replaced: drop any cargo we added there right away (no Sable notify; Sable does that next). */
+    public static void onContainerBlockReplaced(final SubLevel subLevel, final BlockPos pos) {
+        if (!(subLevel instanceof final ServerSubLevel ship)) return;
+        final ShipCargo cargo = SHIPS.get(ship);
+        if (cargo == null) return;
+        final long key = pos.asLong();
+        if (!cargo.applied.containsKey(key)) return;
+        final double old = cargo.applied.remove(key);
+        final MassTracker self = ship.getSelfMassTracker();
+        if (self != null && self.getCenterOfMass() != null && old != 0.0) {
+            self.addBlockMass(ship.getLevel(), CARGO_STATE, pos, -old, null);
+        }
+        cargo.dirty = true;
+    }
+
+    public static void markChunkDirty(final Level level, final net.minecraft.world.level.ChunkPos chunkPos) {
+        if (!(level instanceof ServerLevel)) return;
+        final SubLevel subLevel = Sable.HELPER.getContaining(level, chunkPos);
+        if (subLevel instanceof final ServerSubLevel ship && !ship.isRemoved()) {
+            cargo(ship).dirty = true;
+        }
+    }
+
     public static void markAllDirty() {
         synchronized (SHIPS) {
             SHIPS.values().forEach(c -> c.dirty = true);
@@ -205,8 +228,9 @@ public final class CargoTracker {
             if (delta == 0.0) continue;
             // Small wobbles are skipped, but emptying or a first fill always applies.
             if (Math.abs(delta) < minChange && now != 0.0 && old != 0.0) continue;
-            // Never let our bookkeeping drive the ship's mass to zero or below (Sable would delete it).
-            if (self.getMass() + delta <= 1.0e-3) continue;
+            // Never let a partial change drive the ship's mass to zero or below (Sable would delete it).
+            // Fully removing cargo is always allowed: then only real blocks are left.
+            if (now != 0.0 && self.getMass() + delta <= 1.0e-3) continue;
 
             self.addBlockMass(level, CARGO_STATE, BlockPos.of(key), delta, null);
             if (now == 0.0) cargo.applied.remove(key);

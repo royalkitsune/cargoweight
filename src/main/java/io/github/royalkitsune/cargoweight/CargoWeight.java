@@ -7,6 +7,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
@@ -27,5 +28,10 @@ public final class CargoWeight {
             CargoTracker.markAllDirty();
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> CargoTracker.clear());
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
+            if (e.getLevel() instanceof final net.minecraft.world.level.Level level && !level.isClientSide()) {
+                CargoTracker.markChunkDirty(level, e.getChunk().getPos());
+            }
+        });
     }
 }

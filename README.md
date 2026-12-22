@@ -1,4 +1,4 @@
-# Cargo Weight (working name)
+# Create: Cargo Weight
 
 A small NeoForge 1.21.1 add-on for **Sable** / **Create: Aeronautics**: items and fluids stored on a ship add weight.
 
