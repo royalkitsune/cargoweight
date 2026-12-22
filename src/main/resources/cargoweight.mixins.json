@@ -8,6 +8,7 @@
     "LevelMixin",
     "ServerSubLevelMixin",
     "SubLevelPhysicsSystemMixin",
+    "SubLevelSerializerMixin",
     "create.TrainMixin"
   ],
   "injectors": {

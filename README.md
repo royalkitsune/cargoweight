@@ -17,9 +17,11 @@ Some items are heavier or lighter. The first rule that fits wins:
 2. A block item weighs what Sable says its block weighs. Stone is ×2, planks ×0.5.
 3. Everything else is ×1.
 
+**Packed items.** Items inside shulker boxes, bundles and Create packages count too, so a box full of iron weighs as much as the iron. Backpacks that keep their contents somewhere else (not on the item) are weighed as the backpack alone.
+
 **Fluids.** 1,000 mB weighs 1 kpg by default, scaled by the fluid tags `cargoweight:weightless`, `light` and `heavy` (lava is heavy).
 
-**Which blocks count.** Any block that stores items or fluids, from any mod. A Create vault or tank is counted once, and its weight is spread over all of its blocks. Blocks that only pass items through (funnels, belts, depots, chutes, frogports, packagers, hoppers, furnaces and similar) are in the block tag `cargoweight:ignored` and never count.
+**Which blocks count.** Unopened loot chests weigh nothing until a player opens them. Any block that stores items or fluids, from any mod. A Create vault or tank is counted once, and its weight is spread over all of its blocks. Blocks that only pass items through (funnels, belts, depots, chutes, frogports, packagers, hoppers, furnaces and similar) are in the block tag `cargoweight:ignored` and never count.
 
 All tags can be changed with a datapack or KubeJS.
 
@@ -44,7 +46,7 @@ Half a load gives half the effect. Overloaded trains keep slowing, up to three t
 |---|---|
 | `/cargoweight info` | Mass of the ship you stand on or look at, split into blocks and cargo |
 | `/cargoweight train` | Cargo, load and speed multipliers of the train you ride or the nearest one |
-| `/cargoweight rescan` | Recounts the ship right away (operators only) |
+| `/cargoweight recount` | Recounts the ship right away (operators only) |
 
 ## Config
 
@@ -52,9 +54,11 @@ Half a load gives half the effect. Overloaded trains keep slowing, up to three t
 
 If Create: Aeronautics ever adds its own tank weight, set `countFluids = false`.
 
+Main options: `countItems`, `countFluids`, `massPerFullStack`, `massPerBucket`, `updateIntervalTicks`, `fullRecountSeconds`, `minWeightChangeKpg`, `logChanges`, and the train options above.
+
 ## Performance
 
-A container change only marks its ship for a recount. Each ship is recounted at most once a second, with a safety recount every 30 seconds. Containers on the ground are never counted. Trains are recounted once a second while their carriages are loaded.
+A container change only marks its ship for a recount. Each ship is recounted at most once a second, with a safety recount every 30 seconds. Containers on the ground are never counted. Trains are recounted once a second while their carriages are loaded. Each carriage remembers its last known cargo, so carriages in unloaded chunks keep their weight, and train cargo is saved with the world.
 
 The mod only has to be on the server. Players don't need it, but it's fine to include it in a modpack.
 
@@ -62,14 +66,15 @@ The mod only has to be on the server. Players don't need it, but it's fine to in
 
 - Needs Sable 2.x. Train support needs Create 6.0.10 or a later 6.x.
 - The Contraption Diagram and the Aeronautics Preflight Checklist show the new mass automatically.
-- The mod hooks into one Sable method marked internal (`ServerSubLevel#buildMassTracker`), so a large Sable update may need a new release.
+- Cargo on moving parts of a ship (a vault on a piston, bearing or gantry) does not count while that part is assembled. This may come in a later version.
+- The mod hooks into Sable methods marked internal (such as `ServerSubLevel#buildMassTracker` and how ships are saved), so a large Sable update may need a new release.
 
 ## How it works (for developers)
 
 - `ShipCargoTracker` remembers how much cargo mass it has added at each container on each ship. When containers change, it recounts the ship and passes only the difference to Sable's mass tracker.
 - `CargoMassCalculator` works out the weight of items, fluids and containers.
 - `TrainCargoEffects` counts a train's cargo and works out the speed multipliers. `TrainMixin` applies them to Create's `Train#acceleration`, `maxSpeed` and `maxTurnSpeed`.
-- The mixins in `mixin/` tell the tracker when containers change, when Sable rebuilds a ship's mass, and when a block on a ship is replaced.
+- The mixins in `mixin/` tell the tracker when containers change, when Sable rebuilds a ship's mass, and when a block on a ship is replaced. `SubLevelSerializerMixin` saves a ship's position around its centre of mass without cargo, because Sable rebuilds that centre from blocks only when it loads the ship.
 
 ## Building
 
