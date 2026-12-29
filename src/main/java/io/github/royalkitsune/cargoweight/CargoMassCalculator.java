@@ -161,8 +161,8 @@ public final class CargoMassCalculator {
     }
 
     /**
-     * Our item tags come first. Without a tag, a block item weighs what Sable says its block weighs
-     * (stone 2, storage blocks 4, planks 0.5). Everything else weighs 1.
+     * Gets the weight multiplier for an item. The mod's item tags come first. A block item without one of
+     * those tags weighs what Sable says its block weighs. Everything else weighs 1.
      */
     public static double itemWeightMultiplier(final ItemStack stack) {
         if (stack.is(CargoTags.WEIGHTLESS_ITEMS)) {

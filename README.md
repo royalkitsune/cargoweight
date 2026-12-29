@@ -13,15 +13,15 @@ Without this mod, Sable gives every block a fixed weight, so a full vault weighs
 
 Some items are heavier or lighter. The first rule that fits wins:
 
-1. Our item tags: `cargoweight:weightless` (×0), `super_light` (×0.25), `light` (×0.5), `heavy` (×2), `super_heavy` (×4). Ingots, gems, raw ores and dusts are heavy; storage blocks are super heavy; feathers, paper and wool are super light.
-2. A block item weighs what Sable says its block weighs. Stone is ×2, planks ×0.5.
+1. Our item tags: `cargoweight:weightless` (×0), `super_light` (×0.25), `light` (×0.5), `heavy` (×2), `super_heavy` (×4). Ingots, gems, raw materials, ores, dusts, stone, cobblestone, and obsidian are heavy. Storage blocks and anvils are super heavy. Feathers, paper, wool, leaves, and saplings are super light. Nuggets, crops, food, logs, planks, and sticks are light.
+2. A block item with none of these tags weighs what Sable says its block weighs.
 3. Everything else is ×1.
 
 **Packed items.** Items inside shulker boxes, bundles and Create packages count too, so a box full of iron weighs as much as the iron. Backpacks that keep their contents somewhere else (not on the item) are weighed as the backpack alone.
 
 **Fluids.** 1,000 mB weighs 1 kpg by default, scaled by the fluid tags `cargoweight:weightless`, `light` and `heavy` (lava is heavy).
 
-**Which blocks count.** Unopened loot chests weigh nothing until a player opens them. Any block that stores items or fluids, from any mod. A Create vault or tank is counted once, and its weight is spread over all of its blocks. Blocks that only pass items through (funnels, belts, depots, chutes, frogports, packagers, hoppers, furnaces and similar) are in the block tag `cargoweight:ignored` and never count.
+**Which blocks count.** Any block that stores items or fluids counts, from any mod. Unopened loot chests weigh nothing until a player opens them. A Create vault or tank is counted once, and its weight is spread over all of its blocks. Blocks that only pass items through (funnels, belts, depots, chutes, frogports, packagers, hoppers, furnaces and similar) are in the block tag `cargoweight:ignored` and never count. The tag also holds droppers, dispensers and postboxes, which store items.
 
 All tags can be changed with a datapack or KubeJS.
 
@@ -31,6 +31,7 @@ The effect grows with how loaded the train is. A carriage is "fully loaded" at 5
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `enabled` | on | Turns the train effects on or off |
 | `accelerationEffect` | on | Loaded trains speed up and brake more slowly |
 | `accelerationLossPercent` | 50 | Acceleration lost by a fully loaded train |
 | `topSpeedEffect` | on | Loaded trains have a lower top speed, also on curves |
@@ -38,7 +39,7 @@ The effect grows with how loaded the train is. A carriage is "fully loaded" at 5
 | `minTopSpeedPercent` | 40 | Top speed never drops below this |
 | `fullCarriageMass` | 540 | Cargo per carriage that counts as a full load |
 
-Half a load gives half the effect. Overloaded trains keep slowing, up to three times the full-load effect.
+Half a load gives half the effect. Overloaded trains keep slowing, up to three times the full-load effect. Acceleration never drops below 10%, and top speed never drops below `minTopSpeedPercent`.
 
 ## Commands
 
