@@ -79,7 +79,8 @@ public final class TrainCargoEffects {
     }
 
     /**
-     * How loaded the train is: 0 when empty, 1 when every carriage carries the configured full load.
+     * Gets how loaded the train is: 0 when empty, and 1 when the average cargo per carriage equals
+     * {@code fullCarriageMass}. The value never exceeds {@code MAX_LOAD}.
      */
     public static double loadFraction(final Train train, final double cargoMass) {
         final double fullCarriageMass = CargoWeightConfig.TRAIN_FULL_CARRIAGE_MASS.get();
